@@ -71,6 +71,7 @@ const FILES = [
   'data/bodies.json',
   'data/glazes.json',
   'tools/analyze.mjs',
+  'tools/glazy.mjs',
   'tools/solve.py',
 ];
 for (const f of FILES) {

@@ -5,6 +5,14 @@ packaged skill all ship under one number (`package.json` is the source of
 truth). Format loosely follows [Keep a Changelog](https://keepachangelog.com);
 versioning is [semver](https://semver.org).
 
+## [1.4.0] — 2026-12-22
+
+### Added
+
+- The skill and CLI compare each recipe against a local calculation using
+  [Glazy’s public archive](docs/glazy.md). Reports flag differences and
+  identify missing data. Clay’s own chemistry is unchanged.
+
 ## [1.3.2] — 2026-10-03
 
 ### Fixed

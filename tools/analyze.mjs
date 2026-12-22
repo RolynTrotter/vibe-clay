@@ -20,6 +20,7 @@ import { dirname, resolve } from 'node:path';
 import { analyzeRecipe, lineBlend, lintRecipe, fitToBody, indexMaterials, buildResolver, displayOrder,
          OXIDE_MOLAR_MASS, OXIDE_GROUP, EXPANSION_FACTOR, gasTiming, MELT_SEAL_C } from '../js/chemistry.js';
 import { parseInsightLiveXML, toInsightLiveXML } from '../js/import.js';
+import { loadArchive, crossCheck, printCheck } from './glazy.mjs';
 import { checkLimits } from '../js/limits.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -221,6 +222,15 @@ if (emitXml) {
   process.exit(0);
 }
 
+// Start the local archive read alongside the primary calculation.
+const archiveRead = loadArchive();
+
+// A multi-recipe report can exceed a pipe buffer. Drain before exiting.
+async function finishReport() {
+  await new Promise(done => process.stdout.write('', done));
+  process.exit(0);
+}
+
 // --blend N: line-blend the first two recipes into N points and print a matrix
 // of the UMF + key ratios along the line. Needs two recipes (two files, or one
 // source containing two).
@@ -231,6 +241,7 @@ if (blend != null) {
   }
   const [A, B] = recipes;
   const points = lineBlend(A.lines, B.lines, blend, idx);
+  const archive = await archiveRead;
   console.log(`\n=== Line blend: ${A.name} → ${B.name}  (${points.length} points) ===`);
   // Column headers: A:B mix for each point.
   const colw = 10;
@@ -253,6 +264,10 @@ if (blend != null) {
   metric('  KNaO', a => a.ratios.KNaO ?? '—');
   metric('  Expan', a => a.thermalExpansion ?? '—');
   metric('  LOI%', a => a.loiPct);
+  for (const p of points) {
+    console.log('\nBlend ' + p.label);
+    printCheck(crossCheck(p.lines, p.analysis, archive, idx));
+  }
   const anyUnmatched = [...new Set(points.flatMap(p => p.analysis.unknownMaterials))];
   if (anyUnmatched.length) console.log(`\n⚠ unmatched materials: ${anyUnmatched.join(', ')}`);
   if (target) {
@@ -262,7 +277,7 @@ if (blend != null) {
       console.log(`  ${pad(p.label, 8)} ${f.length ? '⚠ ' + f.join('; ') : '✓ within typical ranges'}`);
     }
   }
-  process.exit(0);
+  await finishReport();
 }
 
 // --- limit checking ---
@@ -462,6 +477,9 @@ function printVs(refName, refA, rows) {
 // --- report ---
 const analysed = recipes.map(r => ({ r, a: analyzeRecipe(r.lines, idx) }));
 
+const archive = await archiveRead;
+for (const row of analysed) row.glazy = crossCheck(row.r.lines, row.a, archive, idx);
+
 // --save <key>: put the recipe just analysed into the named library, so the
 // next session reads it by name instead of re-transcribing it. Refuses to
 // clobber an existing key — a glaze code is supposed to name one chemistry.
@@ -479,6 +497,7 @@ if (saveKey != null) {
     console.error(`Refusing to save: unmatched materials (${a.unknownMaterials.join(', ')}). The stored recipe would not be the recipe.`);
     process.exit(1);
   }
+  printCheck(analysed[0].glazy);
   glazes.glazes[saveKey] = {
     label: r.name,
     provenance: process.env.VIBE_CLAY_PROVENANCE || 'TODO — record where these numbers came from (Insight-Live export, published source, studio notebook).',
@@ -490,41 +509,49 @@ if (saveKey != null) {
     console.log(`⚠ provenance not set. Edit data/glazes.json, or re-run with VIBE_CLAY_PROVENANCE="…".`);
   }
   console.log(`  Now usable as: --vs ${saveKey}   --anchor ${saveKey}   analyze.mjs ${saveKey}`);
-  process.exit(0);
+  await finishReport();
 }
 
 if (asJson) {
-  process.stdout.write(JSON.stringify(analysed.map(({ r, a }) => ({
+  process.stdout.write(JSON.stringify(analysed.map(({ r, a, glazy }) => ({
     name: r.name,
     code: r.code || null,
     lines: r.lines,
     analysis: a,
+    glazy,
     flags: target ? flags(a, target) : null,
     lint: lint ? lintRecipe(r.lines, idx) : null,
     fit: body ? fitToBody(a.thermalExpansion, body) : null,
   })), null, 2) + '\n');
-  process.exit(0);
+  await finishReport();
+}
+
+if (compare || vsRef != null) {
+  for (const { r, glazy } of analysed) {
+    console.log('\n' + r.name);
+    printCheck(glazy);
+  }
 }
 
 if (vsRef != null) {
   const refRecipes = parseSource(readRef(vsRef));
   const ref = refRecipes[0];
   printVs(ref.name, analyzeRecipe(ref.lines, idx), analysed);
-  process.exit(0);
+  await finishReport();
 }
 
 if (compare) {
   printCompare(analysed);
-  process.exit(0);
+  await finishReport();
 }
 
 if (brief) {
-  for (const { r, a } of analysed) console.log(briefLine(r, a));
-  process.exit(0);
+  for (const { r, a, glazy } of analysed)
+    console.log(briefLine(r, a), ' Glazy archive:', glazy.reason || glazy.status);
+  await finishReport();
 }
 
-for (const r of recipes) {
-  const a = analyzeRecipe(r.lines, idx);
+for (const { r, a, glazy } of analysed) {
   console.log(`\n=== ${r.name}${r.code ? ' [' + r.code + ']' : ''} ===`);
   console.log(`Batch ${a.baseGrams}${a.additionGrams ? ' + ' + a.additionGrams : ''} g  ·  fired ${a.firedGrams} g  ·  LOI ${a.loiPct}%`);
   const rr = a.ratios;
@@ -536,6 +563,7 @@ for (const r of recipes) {
   }
   if (rr.KNaO != null) console.log(`  (KNaO) ${rr.KNaO.toFixed(3)}`);
   if (a.unknownMaterials.length) console.log(`⚠ unmatched materials: ${a.unknownMaterials.join(', ')}`);
+  printCheck(glazy);
   if (target) printFlags(a, target);
   if (anchor) printAnchor(a);
   if (body) printFit(a);
