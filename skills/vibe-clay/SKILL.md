@@ -1,9 +1,9 @@
 ---
 name: vibe-clay
 description: Glaze chemistry for potters, with computed numbers. Computes the UMF/Seger unity formula, oxide weight-%, SiO2:Al2O3, SiB:Al, R2O:RO, KNaO, a relative thermal-expansion estimate, LOI and batch cost from a ceramic glaze recipe; line-blends two glazes into N points; checks glaze fit against a named clay body; lints for faults the unity formula cannot see (raw vs calcined clay, duplicate lines, late-arriving gas); flags limit ranges for glossy, matte, iron-crystal and copper-red targets; and reads/writes Insight-Live XML exports. Use when the user asks about a glaze recipe or its chemistry, ceramic materials (feldspar, frits, kaolin, silica, whiting, Gerstley Borate…), crazing, shivering, durability, matte vs glossy, tenmoku/kaki/shino, copper red, colorants in oxidation vs reduction, substituting one material for another, or wants a recipe drafted, scaled, blended, or converted to or from Insight-Live.
-compatibility: Requires Node.js 18+ to run the bundled chemistry engine. No network access needed — everything computes locally.
+compatibility: Requires Node.js 18+ to run the bundled chemistry engine. Calculations run offline. Glazy comparison needs a local public archive.
 metadata:
-  version: "1.3.2"
+  version: "1.4.0"
   source: "https://github.com/RolynTrotter/vibe-clay"
 ---
 
@@ -34,6 +34,34 @@ references/insight-live-navigator.md  Insight-Live/Digitalfire, XML schema, data
 Paths are relative to this skill's directory. Run commands from there, or give
 `node` the full path to `tools/analyze.mjs` — it locates its own data files
 either way.
+
+## Glazy cross-check
+
+For every new or revised glaze run the full CLI report or `--json`. Show Clay
+and the Glazy archive calculation side by side. Include flags and material IDs.
+The second column is computed locally from [Glazy public data by Derek Philip Au
+and contributors](https://github.com/derekphilipau/glazy-data)
+([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)).
+Never claim a live Glazy check. Cost, fit and patron CTE are unchecked.
+UMF and relative expansion use Clay’s conventions and reference constants.
+
+For noncommercial use, if no archive is configured and public downloads are
+available, fetch the pinned public file once before drafting. Skip this step
+when VIBE_CLAY_GLAZY already points to a local copy.
+
+```sh
+cache="$HOME/.cache/vibe-clay"
+mkdir -p "$cache"
+test -f "$cache/glazy_20260531.yaml.gz" || curl -fLsS --remove-on-error \
+  https://raw.githubusercontent.com/derekphilipau/glazy-data/aa81811dec9b49adfbb2041cffe13d80defa30ee/glazy_20260531.yaml.gz \
+  -o "$cache/glazy_20260531.yaml.gz"
+```
+
+The CLI verifies the file digest. If unavailable, give the reason alongside
+Clay’s results. Never post a recipe or substitute an unmapped material.
+For disagreements inspect the largest oxide shift and verify the mapped
+grades. Favor the analysis matching the actual supplier lot. Without that
+evidence, leave the discrepancy unresolved. Use a test tile for fit.
 
 ## Run it
 

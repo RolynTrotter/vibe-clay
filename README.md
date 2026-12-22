@@ -74,7 +74,8 @@ data path opens up.
     the engine so it works in a **regular Claude chat** (see below).
 - **Analyzer CLI** (`tools/analyze.mjs`) — run the chemistry engine from the
   terminal on an Insight-Live XML export or app JSON, with `--target` limit
-  flagging and `--xml` round-trip export.
+  flagging and `--xml` round-trip export. For a second calculation from
+  Glazy’s published material analyses, see [archive setup and limits](docs/glazy.md).
 
 ## The three parts of this project
 

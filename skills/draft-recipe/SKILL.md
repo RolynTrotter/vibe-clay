@@ -46,6 +46,9 @@ material names Insight-Live expects (its own spellings) so the paste-back works;
      {"material":"Red Iron Oxide","amount":1.5,"additive":true}]}' \
    | node tools/analyze.mjs --target cone6-glossy
    ```
+   Follow the vibe-clay skill’s Glazy setup before drafting. Report both
+   columns and flags for each revision, or the exact reason the archive
+   comparison was unavailable. Never upload a recipe.
    Reads JSON or Insight-Live XML on stdin/file; material aliases resolve. See
    `glaze-qa` for interpreting UMF, ratios, expansion, and faults.
 3. **Adjust** toward the user's goal (glossier, less crazing, matte, cheaper…).
